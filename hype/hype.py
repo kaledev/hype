@@ -1,6 +1,7 @@
 import logging
 import os.path
 import time
+import re
 
 import schedule
 from mastodon import Mastodon
@@ -20,9 +21,11 @@ class Hype:
         self.log.info("Config loaded")
 
     def login(self):
-        self.client = self.init_client(self.config.bot_account.server)
-        self.log.info(f"Loading access token for {self.config.bot_account.server}")
-        self.client.access_token = self.config.bot_account.password
+        self.log.info(f"Logging in to {self.config.bot_account.server}")
+        self.client = Mastodon(
+            api_base_url=self.config.bot_account.server,
+            access_token=self.config.bot_account.access_token,
+        )
 
     def update_profile(self):
         self.log.info("Update bot profile")
@@ -60,12 +63,14 @@ class Hype:
                         source_account = status["account"]["acct"].split("@")
                         server = source_account[-1]
                         filtered = server in self.config.filtered_instances
-                        # check if the original poster has the #nobots hashtag in their bio
-                        # if so set the "filtered variable to ignore the repost"
-                        nobot_tags = ["#nobot", "#nobots"]
-                        bio = status["account"]["note"].casefold()
-                        for tag in nobot_tags:
-                            filtered = filtered or tag in bio
+                        # check if the original poster has #nobot / #nobots in their bio or profile fields
+                        account = status["account"]
+                        profile_text = account["note"] + " ".join(
+                            f["name"] + " " + f["value"] for f in account.get("fields", [])
+                        )
+                        profile_text = re.sub(r"<[^>]+>", "", profile_text).casefold()
+                        if re.search(r"#nobots?\b", profile_text):
+                            filtered = True
                         # Boost if not already boosted
                         already_boosted = status["reblogged"]
                         if not already_boosted and not filtered:
