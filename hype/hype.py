@@ -59,18 +59,26 @@ class Hype:
                     )["statuses"]
                     if len(status) > 0:
                         status = status[0]
+
                         # check if post comes from a filtered instance
                         source_account = status["account"]["acct"].split("@")
                         server = source_account[-1]
                         filtered = server in self.config.filtered_instances
+
                         # check if the original poster has #nobot / #nobots in their bio or profile fields
+                        # include post hashtags as a last step
                         account = status["account"]
-                        profile_text = account["note"] + " ".join(
+                        profile_text = account["note"] + " " + " ".join(
                             f["name"] + " " + f["value"] for f in account.get("fields", [])
                         )
                         profile_text = re.sub(r"<[^>]+>", "", profile_text).casefold()
                         if re.search(r"#nobots?\b", profile_text):
                             filtered = True
+                        
+                        post_text = re.sub(r"<[^>]+>", "", status["content"]).casefold()
+                        if re.search(r"#nobots?\b", post_text):
+                            filtered = True
+
                         # Boost if not already boosted
                         already_boosted = status["reblogged"]
                         if not already_boosted and not filtered:
