@@ -46,7 +46,7 @@ class Config:
         conf = os.path.join(basedir, "config", "config-prod.yaml")
 
         # only load auth info
-                with open(auth, "r") as configfile:
+        with open(auth, "r") as configfile:
             config = yaml.safe_load(configfile)
             logging.getLogger("Config").debug("Loading auth info")
             if (
